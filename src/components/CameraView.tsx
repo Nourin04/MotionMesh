@@ -170,7 +170,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
       )}
 
       {/* 2. Soft Dark Sci-Fi Overlay & Grid */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/10 to-black/70 pointer-events-none" />
+      <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/65 pointer-events-none" />
       <div className="absolute inset-0 sci-fi-grid pointer-events-none opacity-10" />
       <div className="absolute inset-x-0 top-0 scanner-line pointer-events-none" />
 

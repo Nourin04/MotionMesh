@@ -130,8 +130,10 @@ export function useHandTracking(
     if (video.readyState >= 2) {
       const currentTime = video.currentTime;
 
-      // Run detection immediately on every new video frame delivered by the webcam
-      if (currentTime !== lastVideoTimeRef.current) {
+      // Optimize: Cap MediaPipe landmarker execution to once every 30ms (~33 FPS)
+      // This prevents the synchronous model call from blocking the main thread,
+      // allowing the Three.js and Canvas animations to render at a buttery-smooth 60+ FPS.
+      if (currentTime !== lastVideoTimeRef.current && (nowTime - lastDetectionTimeRef.current >= 30)) {
         lastVideoTimeRef.current = currentTime;
         lastDetectionTimeRef.current = nowTime;
         frameIdRef.current++;

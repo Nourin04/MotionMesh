@@ -28,6 +28,11 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
   const pointsGeomRef = useRef<THREE.BufferGeometry>(null);
   const particlesRef = useRef<THREE.Points>(null);
   
+  // High-tech additions: Gimbal rings & inner core refs
+  const ring1Ref = useRef<THREE.Mesh>(null);
+  const ring2Ref = useRef<THREE.Mesh>(null);
+  const coreRef = useRef<THREE.Mesh>(null);
+
   // Refs for pointing fingertip indicators
   const leftLineRef = useRef<THREE.Line>(null);
   const rightLineRef = useRef<THREE.Line>(null);
@@ -41,7 +46,7 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
   }, []);
 
   // Particle positions buffer storage
-  const particleCount = isMobile ? 40 : 100;
+  const particleCount = isMobile ? 100 : 300;
   const particleData = useMemo(() => {
     const positions = new Float32Array(particleCount * 3);
     const originalRadii = new Float32Array(particleCount);
@@ -172,11 +177,9 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
           pinchStartScale.current = currentScale.current;
           pinchStartRotation.current = currentRotationZ.current;
         } else {
-          // Scale change ratio
           const ratio = curDist / pinchStartDist.current;
           targetScaleVal = Math.min(Math.max(pinchStartScale.current * ratio, 0.4), 3.0);
           
-          // Rotation change
           const angleDelta = curAngle - pinchStartAngle.current;
           currentRotationZ.current = THREE.MathUtils.lerp(
             currentRotationZ.current,
@@ -185,7 +188,6 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
           );
         }
       }
-      // Apply current scaled values
       currentScale.current = THREE.MathUtils.lerp(currentScale.current, targetScaleVal, 0.5); // Ultra-fast scaling response
       particleExpansion = currentScale.current;
     } else {
@@ -221,24 +223,54 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
 
       const rotSpeed = state.clock.getElapsedTime();
       
+      // Dynamic High-Frequency Flicker (glitchy hologram effect)
+      const flicker = 0.88 + Math.random() * 0.12; 
+      // Occasional visual translation glitch (1% chance)
+      const hasGlitch = Math.random() < 0.008;
+      const glitchOffset = hasGlitch ? (Math.random() - 0.5) * 0.07 : 0;
+
       // Rotate inner/outer hologram elements
       if (outerWireframeRef.current) {
         outerWireframeRef.current.rotation.y = rotSpeed * 0.12;
         outerWireframeRef.current.rotation.x = rotSpeed * 0.06;
+        outerWireframeRef.current.scale.x = 1 + glitchOffset; // Apply glitch scaling distortion
         const mat = outerWireframeRef.current.material as THREE.MeshBasicMaterial;
-        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.75 : 0.3) * opacityMultiplier, 0.1), 0.95);
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.75 : 0.3) * opacityMultiplier * flicker, 0.1), 0.95);
       }
       
       if (innerFacesRef.current) {
         innerFacesRef.current.rotation.y = -rotSpeed * 0.08;
         innerFacesRef.current.rotation.z = rotSpeed * 0.03;
         const mat = innerFacesRef.current.material as THREE.MeshBasicMaterial;
-        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.2 : 0.08) * opacityMultiplier, 0.05), 0.45);
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.2 : 0.08) * opacityMultiplier * flicker, 0.05), 0.45);
       }
 
       if (vertexPointsRef.current) {
         const mat = vertexPointsRef.current.material as THREE.PointsMaterial;
-        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.9 : 0.4) * opacityMultiplier, 0.15), 1.0);
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.9 : 0.4) * opacityMultiplier * flicker, 0.15), 1.0);
+      }
+
+      // Rotate high-tech orbital gimbal rings
+      if (ring1Ref.current) {
+        ring1Ref.current.rotation.x = rotSpeed * 0.35;
+        ring1Ref.current.rotation.y = rotSpeed * 0.15;
+        const mat = ring1Ref.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.5 : 0.2) * opacityMultiplier * flicker, 0.05), 0.7);
+      }
+
+      if (ring2Ref.current) {
+        ring2Ref.current.rotation.y = -rotSpeed * 0.25;
+        ring2Ref.current.rotation.z = rotSpeed * 0.45;
+        const mat = ring2Ref.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.4 : 0.15) * opacityMultiplier * flicker, 0.05), 0.6);
+      }
+
+      // Heartbeat pulse of the inner glowing energy core
+      if (coreRef.current) {
+        const pulse = 0.28 + Math.sin(rotSpeed * 4.5) * 0.04;
+        coreRef.current.scale.set(pulse, pulse, pulse);
+        const mat = coreRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.min(Math.max((hands.length > 0 ? 0.45 : 0.2) * opacityMultiplier * flicker, 0.05), 0.75);
       }
     }
 
@@ -277,7 +309,7 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
       }
       posAttr.needsUpdate = true;
 
-      // Pulse particle opacity based on tracking signal
+      // Pulse particle opacity
       const pMat = particlesRef.current.material as THREE.PointsMaterial;
       pMat.opacity = Math.min(Math.max((hands.length > 0 ? 0.65 : 0.25) * opacityMultiplier, 0.1), 0.9);
     }
@@ -378,6 +410,24 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
             transparent 
           />
         </points>
+
+        {/* High-tech Addition 1: Rotating Gimbal Ring 1 (Cyan) */}
+        <mesh ref={ring1Ref}>
+          <torusGeometry args={[1.5, 0.015, 8, 48]} />
+          <meshBasicMaterial color="#06b6d4" transparent depthWrite={false} />
+        </mesh>
+
+        {/* High-tech Addition 2: Rotating Gimbal Ring 2 (Pink) */}
+        <mesh ref={ring2Ref}>
+          <torusGeometry args={[1.65, 0.015, 8, 48]} />
+          <meshBasicMaterial color="#ec4899" transparent depthWrite={false} />
+        </mesh>
+
+        {/* High-tech Addition 3: Pulsing Inner Glowing Energy Core (White/Magenta) */}
+        <mesh ref={coreRef}>
+          <sphereGeometry args={[0.35, 32, 32]} />
+          <meshBasicMaterial color="#e879f9" transparent depthWrite={false} />
+        </mesh>
 
         {/* Floating Ambient Star Dust Particles */}
         {showParticles && (
