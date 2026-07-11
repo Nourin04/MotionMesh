@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #03000a;
+  color: #e2e8f0;
+  font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Glassmorphism custom components */
+.glass-panel {
+  background: rgba(8, 4, 20, 0.45);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5),
+              inset 0 0 32px rgba(139, 92, 246, 0.05);
+}
+
+.glass-panel-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.glass-panel-hover:hover {
+  background: rgba(12, 6, 30, 0.55);
+  border-color: rgba(236, 72, 153, 0.3);
+  box-shadow: 0 8px 32px 0 rgba(139, 92, 246, 0.1),
+              inset 0 0 32px rgba(236, 72, 153, 0.08);
+}
+
+/* Custom glow borders/texts */
+.text-glow-cyan {
+  text-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 0 20px rgba(6, 182, 212, 0.3);
+}
+
+.text-glow-purple {
+  text-shadow: 0 0 10px rgba(168, 85, 247, 0.6), 0 0 20px rgba(168, 85, 247, 0.3);
+}
+
+.text-glow-pink {
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.6), 0 0 20px rgba(244, 63, 94, 0.3);
+}
+
+.glow-border-cyan {
+  box-shadow: 0 0 15px rgba(6, 182, 212, 0.35);
+  border-color: rgba(6, 182, 212, 0.5);
+}
+
+.glow-border-purple {
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.35);
+  border-color: rgba(168, 85, 247, 0.5);
+}
+
+.glow-border-pink {
+  box-shadow: 0 0 15px rgba(244, 63, 94, 0.35);
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+/* Custom grid background */
+.sci-fi-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(139, 92, 246, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+}
+
+/* Custom animated scanning line */
+@keyframes scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+.scanner-line {
+  animation: scan 8s linear infinite;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(6, 182, 212, 0.15) 50%,
+    rgba(6, 182, 212, 0.4) 99%,
+    rgba(6, 182, 212, 1) 100%
+  );
+  height: 100px;
+  opacity: 0.7;
+}
+
+/* Custom particle canvas wrapper */
+.pointer-events-none-all * {
+  pointer-events: none;
+}
