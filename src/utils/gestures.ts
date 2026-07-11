@@ -1,85 +1,85 @@
 import type { Landmark, GestureType } from '../types/handTracking';
 
-/**
- * Calculates the 3D Euclidean distance between two landmarks
- */
-export function getDistance(a: Landmark, b: Landmark): number {
-  return Math.sqrt(
-    Math.pow(a.x - b.x, 2) +
-    Math.pow(a.y - b.y, 2) +
-    Math.pow(a.z - b.z, 2)
-  );
+// Calculate Euclidean distance between two 3D landmarks
+export function getDistance(p1: Landmark, p2: Landmark): number {
+  const dx = p1.x - p2.x;
+  const dy = p1.y - p2.y;
+  const dz = p1.z - p2.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-/**
- * Heuristically determines if a finger is extended.
- * A finger is considered extended if the distance from its tip to the wrist (0)
- * is greater than the distance from its PIP (second) joint to the wrist.
- */
+// Helper: Determine if a finger is extended relative to its base knuckle joint
 function isFingerExtended(
   landmarks: Landmark[],
   tipIdx: number,
   pipIdx: number
 ): boolean {
   const wrist = landmarks[0];
-  const tipDist = getDistance(landmarks[tipIdx], wrist);
-  const pipDist = getDistance(landmarks[pipIdx], wrist);
+  const tip = landmarks[tipIdx];
+  const pip = landmarks[pipIdx];
+
+  if (!wrist || !tip || !pip) return false;
+
+  // Compare tip-to-wrist distance with pip-to-wrist distance.
+  // If the tip is further from the wrist than the knuckle joint, the finger is extended.
+  const tipDist = getDistance(tip, wrist);
+  const pipDist = getDistance(pip, wrist);
+
   return tipDist > pipDist;
 }
 
 /**
- * Classifies the active gesture for a single hand.
- * Supports hysteresis for entering and exiting PINCH mode to avoid jitter.
+ * Custom heuristics engine for real-time hand gesture recognition
  */
 export function detectHandGesture(
   landmarks: Landmark[],
   previousGesture: GestureType,
-  pinchThreshold: number = 0.05
+  pinchThreshold: number
 ): GestureType {
   if (!landmarks || landmarks.length < 21) {
     return 'NONE';
   }
 
-  // 1. Check for PINCH (Thumb tip 4 to Index tip 8)
-  const thumbTip = landmarks[4];
-  const indexTip = landmarks[8];
-  const pinchDist = getDistance(thumbTip, indexTip);
-
-  // Apply hysteresis
-  const isCurrentlyPinching = previousGesture === 'PINCH';
-  const effectiveThreshold = isCurrentlyPinching 
-    ? pinchThreshold * 1.25 // Easier to stay in pinch
-    : pinchThreshold;       // Harder to enter pinch
-
-  if (pinchDist < effectiveThreshold) {
-    return 'PINCH';
-  }
-
-  // 2. Check extensions of index, middle, ring, pinky
+  // 1. Calculate finger extensions
   const indexExtended = isFingerExtended(landmarks, 8, 6);
   const middleExtended = isFingerExtended(landmarks, 12, 10);
   const ringExtended = isFingerExtended(landmarks, 16, 14);
   const pinkyExtended = isFingerExtended(landmarks, 20, 18);
   
-  // Thumb tip to index knuckle (5) for thumb extension
+  // Thumb tip to wrist vs thumb joint to wrist for thumb extension
   const thumbJoint = landmarks[2];
   const thumbDist = getDistance(landmarks[4], landmarks[0]);
   const thumbJointDist = getDistance(thumbJoint, landmarks[0]);
   const thumbExtended = thumbDist > thumbJointDist;
 
-  // 3. Evaluate POINT gesture
-  // Index extended, others folded
-  if (indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
-    return 'POINT';
-  }
-
-  // 4. Evaluate CLOSED FIST gesture
+  // 2. Check for CLOSED FIST gesture first
   // All four fingers are folded
   if (!indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
     return 'FIST';
   }
 
-  // 5. Evaluate OPEN PALM gesture
+  // 3. Check for POINT gesture
+  // Index extended, others folded
+  if (indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
+    return 'POINT';
+  }
+
+  // 4. Check for PINCH (Thumb tip 4 to Index tip 8)
+  const thumbTip = landmarks[4];
+  const indexTip = landmarks[8];
+  const pinchDist = getDistance(thumbTip, indexTip);
+
+  // Apply hysteresis to prevent pinch flicker
+  const isCurrentlyPinching = previousGesture === 'PINCH';
+  const effectiveThreshold = isCurrentlyPinching 
+    ? pinchThreshold * 1.25 
+    : pinchThreshold;
+
+  if (pinchDist < effectiveThreshold) {
+    return 'PINCH';
+  }
+
+  // 5. Check for OPEN PALM gesture
   // At least 4 of the 5 fingers are extended
   const extendedCount = 
     (indexExtended ? 1 : 0) +

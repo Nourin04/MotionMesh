@@ -337,9 +337,9 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
         let vz = velocities[i * 3 + 2];
 
         // A. Damping (air resistance)
-        vx *= 0.985; // Retain momentum longer for orbiting loops
-        vy *= 0.985;
-        vz *= 0.985;
+        vx *= 0.95; // Reset damping to smooth out velocity swings
+        vy *= 0.95;
+        vz *= 0.95;
 
         // B. Default Orbit centering forces (attracts particles back to default orbital shell)
         const currentR = Math.sqrt(px*px + py*py + pz*pz);
@@ -347,13 +347,13 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
         const radialDiff = targetR - currentR;
         
         // Radial pull back to default orbit shell
-        const radialK = 0.8; // Softer centering to allow sweeping orbits
+        const radialK = 1.2; // Smooth centering
         vx += (px / (currentR + 0.01)) * radialDiff * radialK * dt;
         vy += (py / (currentR + 0.01)) * radialDiff * radialK * dt;
         vz += (pz / (currentR + 0.01)) * radialDiff * radialK * dt;
 
         // Ambient swirl (orbit velocity) around Y-axis
-        const swirlS = 2.2; // Much faster background rotation
+        const swirlS = 1.0; // Graceful background rotation
         vx += -py * swirlS * dt;
         vy += px * swirlS * dt;
 
@@ -391,10 +391,10 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
           });
         }
 
-        // E. Apply velocities to coordinates (Multiplied by 3.2 for ultra-fast motion)
-        px += vx * 3.2;
-        py += vy * 3.2;
-        pz += vz * 3.2;
+        // E. Apply velocities to coordinates (Multiplied by 1.5 for smooth, visual speed boost)
+        px += vx * 1.5;
+        py += vy * 1.5;
+        pz += vz * 1.5;
 
         // F. Prevent runaway particles from escaping
         const distFromCenter = Math.sqrt(px*px + py*py + pz*pz);

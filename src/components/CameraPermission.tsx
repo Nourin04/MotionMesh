@@ -27,6 +27,19 @@ export const CameraPermission: React.FC<CameraPermissionProps> = ({
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center relative overflow-hidden bg-[#03000a] px-4">
+      {/* Fullscreen camera connection loading overlay */}
+      {isLoading && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 z-50 animate-in fade-in duration-200">
+          <div className="relative w-16 h-16 mb-4 flex items-center justify-center rounded-full border border-cyan-500/20">
+            <div className="absolute inset-0 rounded-full border border-t-cyan-400 border-r-transparent border-b-transparent border-l-transparent animate-spin" />
+            <Camera className="w-6 h-6 text-cyan-400 animate-pulse" />
+          </div>
+          <span className="font-mono text-sm tracking-widest text-cyan-400 uppercase animate-pulse">
+            Configuring Optic Stream...
+          </span>
+        </div>
+      )}
+
       {/* Background visual accents */}
       <div className="absolute inset-0 sci-fi-grid pointer-events-none opacity-20" />
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-[100px] pointer-events-none" />
