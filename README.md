@@ -297,26 +297,6 @@ Performance optimizations include:
 
 Actual performance depends on the device, browser, camera frame rate, lighting conditions, and GPU capability.
 
-## Browser Support
-
-The application requires:
-
-- Webcam access
-- WebGL support
-- WebAssembly support
-- `navigator.mediaDevices`
-- `getUserMedia()`
-
-Recent versions of the following browsers are recommended:
-
-- Google Chrome
-- Microsoft Edge
-- Safari
-- Firefox
-
-Desktop Chrome or Edge generally provides the most consistent experience.
-
-Mobile browser behavior may vary depending on camera permissions, device performance, and WebGL support.
 
 ## Known Limitations
 
@@ -340,6 +320,4 @@ Mobile browser behavior may vary depending on camera permissions, device perform
 - Accessibility controls
 - Additional visualization modes
 
-## License
 
-This project is available under the MIT License.
