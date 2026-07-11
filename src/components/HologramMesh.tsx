@@ -45,24 +45,28 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
     return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   }, []);
 
-  // Particle positions buffer storage
+  // Persistent Particle Physics Buffers
   const particleCount = isMobile ? 100 : 300;
-  const particleData = useMemo(() => {
-    const positions = new Float32Array(particleCount * 3);
-    const originalRadii = new Float32Array(particleCount);
-    
+  
+  const initialPositions = useMemo(() => {
+    const pos = new Float32Array(particleCount * 3);
     for (let i = 0; i < particleCount; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(Math.random() * 2 - 1);
-      const r = 0.6 + Math.random() * 0.9;
-      
-      originalRadii[i] = r;
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      positions[i * 3 + 2] = r * Math.cos(phi);
+      const r = 0.8 + Math.random() * 0.6;
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      pos[i * 3 + 2] = r * Math.cos(phi);
     }
-    return { positions, originalRadii };
+    return pos;
   }, [particleCount]);
+
+  const initialVelocities = useMemo(() => {
+    return new Float32Array(particleCount * 3);
+  }, [particleCount]);
+
+  const positionsRef = useRef<Float32Array>(initialPositions);
+  const velocitiesRef = useRef<Float32Array>(initialVelocities);
 
   // Trails queues
   const leftTrail = useRef<THREE.Vector3[]>([]);
@@ -104,6 +108,21 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
       pinchStartAngle.current = null;
       leftTrail.current = [];
       rightTrail.current = [];
+      
+      // Reset particles to initial positions
+      const pos = positionsRef.current;
+      const vels = velocitiesRef.current;
+      for (let i = 0; i < particleCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random() * 2 - 1);
+        const r = 0.8 + Math.random() * 0.6;
+        pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        pos[i * 3 + 2] = r * Math.cos(phi);
+        vels[i * 3] = 0;
+        vels[i * 3 + 1] = 0;
+        vels[i * 3 + 2] = 0;
+      }
     }
 
     // 2. Trails queue update
@@ -155,7 +174,6 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
     let targetScaleVal = 1.0;
     let opacityMultiplier = 1.0;
     let particleExpansion = 1.0;
-    let particleSpeed = 1.0;
 
     const isFistActive = (leftHand && leftHand.gesture === 'FIST') || (rightHand && rightHand.gesture === 'FIST');
     const isOpenPalmBoth = leftHand && rightHand && leftHand.gesture === 'OPEN PALM' && rightHand.gesture === 'OPEN PALM';
@@ -198,17 +216,14 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
         targetScaleVal = 0.35;
         opacityMultiplier = 0.4;
         particleExpansion = 0.35;
-        particleSpeed = 0.4;
       } else if (isOpenPalmBoth) {
         targetScaleVal = 1.45;
         opacityMultiplier = 1.35;
         particleExpansion = 2.6;
-        particleSpeed = 4.0;
       } else if (hands.length === 0) {
         targetScaleVal = 0.8;
         opacityMultiplier = 0.5;
         particleExpansion = 0.8;
-        particleSpeed = 0.6;
       }
 
       currentScale.current = THREE.MathUtils.lerp(currentScale.current, targetScaleVal, 0.35); // Ultra-fast gesture scale transition
@@ -274,38 +289,137 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
       }
     }
 
-    // 5. Ambient Particles animation
-    if (showParticles && pointsGeomRef.current && particlesRef.current) {
-      const { positions, originalRadii } = particleData;
+    // 5. Particle Physics Attractor Engine
+    if (showParticles && pointsGeomRef.current && particlesRef.current && groupRef.current) {
+      const positions = positionsRef.current;
+      const velocities = velocitiesRef.current;
       const posAttr = pointsGeomRef.current.attributes.position as THREE.BufferAttribute;
-      const time = state.clock.getElapsedTime();
       
+      const dt = 0.016; // approximate delta time (60 FPS)
+
+      // Collect active fingertip attractors in group's local coordinates
+      const attractors: THREE.Vector3[] = [];
+      if (leftHand && (leftHand.gesture === 'PINCH' || leftHand.gesture === 'POINT')) {
+        const tip = leftHand.landmarks[8];
+        if (tip) {
+          attractors.push(mapToThree(tip).sub(groupRef.current.position));
+        }
+      }
+      if (rightHand && (rightHand.gesture === 'PINCH' || rightHand.gesture === 'POINT')) {
+        const tip = rightHand.landmarks[8];
+        if (tip) {
+          attractors.push(mapToThree(tip).sub(groupRef.current.position));
+        }
+      }
+
+      // Collect active palm repulsion centers in group's local coordinates
+      const repellers: THREE.Vector3[] = [];
+      if (leftHand && leftHand.gesture === 'OPEN PALM') {
+        const center = leftHand.landmarks[9];
+        if (center) {
+          repellers.push(mapToThree(center).sub(groupRef.current.position));
+        }
+      }
+      if (rightHand && rightHand.gesture === 'OPEN PALM') {
+        const center = rightHand.landmarks[9];
+        if (center) {
+          repellers.push(mapToThree(center).sub(groupRef.current.position));
+        }
+      }
+
       for (let i = 0; i < particleCount; i++) {
-        const x = positions[i * 3];
-        const y = positions[i * 3 + 1];
-        const z = positions[i * 3 + 2];
-        const r = originalRadii[i];
+        let px = positions[i * 3];
+        let py = positions[i * 3 + 1];
+        let pz = positions[i * 3 + 2];
 
-        // Orbit rotation
-        const orbitAngle = 0.006 * particleSpeed;
-        const cosA = Math.cos(orbitAngle);
-        const sinA = Math.sin(orbitAngle);
+        let vx = velocities[i * 3];
+        let vy = velocities[i * 3 + 1];
+        let vz = velocities[i * 3 + 2];
+
+        // A. Damping (air resistance)
+        vx *= 0.985; // Retain momentum longer for orbiting loops
+        vy *= 0.985;
+        vz *= 0.985;
+
+        // B. Default Orbit centering forces (attracts particles back to default orbital shell)
+        const currentR = Math.sqrt(px*px + py*py + pz*pz);
+        const targetR = 1.1 * particleExpansion;
+        const radialDiff = targetR - currentR;
         
-        const newX = x * cosA - z * sinA;
-        const newZ = x * sinA + z * cosA;
+        // Radial pull back to default orbit shell
+        const radialK = 0.8; // Softer centering to allow sweeping orbits
+        vx += (px / (currentR + 0.01)) * radialDiff * radialK * dt;
+        vy += (py / (currentR + 0.01)) * radialDiff * radialK * dt;
+        vz += (pz / (currentR + 0.01)) * radialDiff * radialK * dt;
 
-        positions[i * 3] = newX;
-        positions[i * 3 + 2] = newZ;
+        // Ambient swirl (orbit velocity) around Y-axis
+        const swirlS = 2.2; // Much faster background rotation
+        vx += -py * swirlS * dt;
+        vy += px * swirlS * dt;
 
-        const finalR = r * particleExpansion;
-        const scaleAdjust = finalR / r;
+        // C. Fingertip Attraction Force (Swirl physics)
+        if (attractors.length > 0) {
+          attractors.forEach(attractor => {
+            const dx = attractor.x - px;
+            const dy = attractor.y - py;
+            const dz = attractor.z - pz;
+            const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            
+            if (d > 0.02) {
+              const pullF = 25.0 / (d * d + 0.15); // Powerful gravitational pull
+              vx += (dx / d) * pullF * dt;
+              vy += (dy / d) * pullF * dt;
+              vz += (dz / d) * pullF * dt;
+            }
+          });
+        }
 
-        posAttr.setXYZ(
-          i,
-          newX * scaleAdjust + Math.sin(time + i) * 0.015,
-          y * scaleAdjust + Math.cos(time + i) * 0.015,
-          newZ * scaleAdjust
-        );
+        // D. Open Palm Repulsion Force (Push physics)
+        if (repellers.length > 0) {
+          repellers.forEach(repeller => {
+            const dx = px - repeller.x;
+            const dy = py - repeller.y;
+            const dz = pz - repeller.z;
+            const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            
+            if (d < 1.6 && d > 0.01) {
+              const pushF = 50.0 * (1.6 - d) / (d * d + 0.25); // Explosive repulsive push
+              vx += (dx / d) * pushF * dt;
+              vy += (dy / d) * pushF * dt;
+              vz += (dz / d) * pushF * dt;
+            }
+          });
+        }
+
+        // E. Apply velocities to coordinates (Multiplied by 3.2 for ultra-fast motion)
+        px += vx * 3.2;
+        py += vy * 3.2;
+        pz += vz * 3.2;
+
+        // F. Prevent runaway particles from escaping
+        const distFromCenter = Math.sqrt(px*px + py*py + pz*pz);
+        if (distFromCenter > 4.5 || isNaN(px)) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(Math.random() * 2 - 1);
+          const r = 0.6 + Math.random() * 0.4;
+          px = r * Math.sin(phi) * Math.cos(theta);
+          py = r * Math.sin(phi) * Math.sin(theta);
+          pz = r * Math.cos(phi);
+          vx = 0;
+          vy = 0;
+          vz = 0;
+        }
+
+        positions[i * 3] = px;
+        positions[i * 3 + 1] = py;
+        positions[i * 3 + 2] = pz;
+
+        velocities[i * 3] = vx;
+        velocities[i * 3 + 1] = vy;
+        velocities[i * 3 + 2] = vz;
+
+        // Commit to GPU buffers
+        posAttr.setXYZ(i, px, py, pz);
       }
       posAttr.needsUpdate = true;
 
@@ -368,8 +482,8 @@ export const HologramMesh: React.FC<HologramMeshProps> = ({
   }, [maxTrailLen]);
 
   const particlePositionsArray = useMemo(() => {
-    return new Float32Array(particleData.positions.length);
-  }, [particleData]);
+    return new Float32Array(initialPositions.length);
+  }, [initialPositions]);
 
   return (
     <group>
